@@ -14,7 +14,7 @@ $registrations = [
     'blocks' => [
         [
             'type'  => 'custom/block-type',                     // The type, object or json path for the custom gutenberg block
-            'args'  => ['style' => 'custom-block-type-style']   // The arguments for registering a block, following the arguments in the codex
+            'args'  => ['style' => 'custom-block-type-style']   // The arguments for registering a block, following the arguments in the codex (optional). Blocks are registered on init.
         ]
     ]
     'image_sizes' => [
