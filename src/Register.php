@@ -56,14 +56,6 @@ class Register {
         $this->register     = $register;
         $this->textdomain   = $textdomain;
 
-        // Maintains backwards compatibility with the older camelCase set-up, merging both set-ups
-        foreach( ['postTypes' => 'post_types', 'imageSizes' => 'image_sizes'] as $old => $new ) {
-            if( isset($this->register[$old]) && is_array($this->register[$old]) ) {
-                $current                = isset($this->register[$new]) && is_array($this->register[$new]) ? $this->register[$new] : [];
-                $this->register[$new]   = array_merge( $this->register[$old], $current );
-            }
-        }
-
         // Execute our register methods, but only once per type
         $executed = [];
 
@@ -96,6 +88,9 @@ class Register {
     private function post_types(): void {
         
         add_action( 'init', function() {
+
+            // Backwards compatibility with the old setup
+            $this->register['post_types'] = isset($this->register['postTypes']) ? $this->register['postTypes'] : $this->register['post_types']; 
             
             foreach( $this->register['post_types'] as $post_type ) {
                 
@@ -281,6 +276,9 @@ class Register {
     private function image_sizes(): void {
         
         add_action( 'after_setup_theme', function() {
+
+            // Maintains backwards compatibility with older camelCase set-up
+            $this->register['image_sizes'] = isset($this->register['imageSizes']) ? $this->register['imageSizes'] : $this->register['image_sizes'];
             
             foreach( $this->register['image_sizes'] as $image_size ) {
 
