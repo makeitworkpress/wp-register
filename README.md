@@ -88,28 +88,29 @@ The Register class accepts two arguments, namely an ``Array $registrations`` and
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | ``$registrations`` | array | ``[]`` | The registrations, keyed by registration type. Unknown keys and types which value is not an array are ignored. |
-| ``$textdomain`` | string | ``''`` | The textdomain used for the default labels of post types and taxonomies, such as ``Add New %s``. |
+| ``$textdomain`` | string | ``''`` | An optional text domain for the default labels of post types and taxonomies, such as ``Add New %s``. These labels use the ``wp-register`` text domain, so translation tools can extract them. If a label has no ``wp-register`` translation, its translation from this text domain is used. |
 
 Both arguments are stored in the public properties ``$register->register`` and ``$register->textdomain``. The class has no other public methods;
 all registrations are performed through the constructor.
 
-Create the instance before the WordPress hooks it uses have fired, for example directly in your ``functions.php`` or main plugin file. Except for
-blocks, the registrations are hooked onto WordPress actions and are not performed if these actions have already fired.
+Preferably, create the instance before the WordPress hooks it uses have fired, for example directly in your ``functions.php`` or main plugin file.
+If a hook has already fired when the instance is created, the registration is performed directly.
 
 ## Registration types
-Each type is registered only once per instance, on the following WordPress hooks:
+Each type is registered only once per instance, on the following WordPress hooks. Regardless of the order in your array, taxonomies are registered before
+post types, so a post type can connect to a taxonomy of the same instance through its ``taxonomies`` key.
 
 | Key | Hook | Registered with |
 | --- | --- | --- |
-| ``blocks`` | ``init``, or directly if ``init`` has already fired | ``register_block_type`` |
-| ``image_sizes`` | ``after_setup_theme`` (priority 20) | ``add_image_size`` |
-| ``menus`` | ``after_setup_theme`` (priority 20) | ``register_nav_menus`` |
-| ``post_types`` | ``init`` | ``register_post_type`` and ``register_taxonomy_for_object_type`` |
-| ``sidebars`` | ``widgets_init`` | ``register_sidebar`` |
-| ``taxonomies`` | ``init`` | ``register_taxonomy`` |
-| ``widgets`` | ``widgets_init`` | ``register_widget`` |
+| ``blocks`` | ``init``, or directly if it has already fired | ``register_block_type`` |
+| ``image_sizes`` | ``after_setup_theme`` (priority 20), or directly if it has already fired | ``add_image_size`` |
+| ``menus`` | ``after_setup_theme`` (priority 20), or directly if it has already fired | ``register_nav_menus`` |
+| ``post_types`` | ``init``, or directly if it has already fired | ``register_post_type`` and ``register_taxonomy_for_object_type`` |
+| ``sidebars`` | ``widgets_init``, or directly if it has already fired | ``register_sidebar`` |
+| ``taxonomies`` | ``init``, or directly if it has already fired | ``register_taxonomy`` |
+| ``widgets`` | ``widgets_init``, or directly if it has already fired | ``register_widget`` |
 
-The library hooks into these WordPress actions, but does not add any filters or actions of its own.
+The library hooks into these WordPress actions, but does not add any filters or actions of its own. If a custom text domain is given, it adds a ``gettext_wp-register`` filter for the translation fallback.
 
 ### Blocks
 Each block is an array with the following keys. Blocks without a ``type``, or with ``args`` that are not an array, are skipped.

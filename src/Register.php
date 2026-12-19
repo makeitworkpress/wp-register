@@ -35,16 +35,24 @@ class Register {
      * @access private
      */
     private $types = [
+        'taxonomies'    => 'taxonomies',
+        'post_types'    => 'post_types',
+        'postTypes'     => 'post_types',
         'blocks'        => 'blocks',
         'image_sizes'   => 'image_sizes',
         'imageSizes'    => 'image_sizes',
         'menus'         => 'menus',
-        'post_types'    => 'post_types',
-        'postTypes'     => 'post_types',
         'sidebars'      => 'sidebars',
-        'taxonomies'    => 'taxonomies',
         'widgets'       => 'widgets'
     ];
+
+    /**
+     * The text domains for which a fallback to translations has been added already
+     *
+     * @var array
+     * @access private
+     */
+    private static $translated_domains = [];
     
     /**
      * Set the initial state of the class
@@ -56,20 +64,67 @@ class Register {
         $this->register     = $register;
         $this->textdomain   = $textdomain;
 
-        // Execute our register methods, but only once per type
+        $this->translations();
+
+        /**
+         * Execute our register methods, but only once per type. The methods are executed in a fixed order, regardless of the order
+         * of the given array, so taxonomies are always registered before the post types that may connect to them.
+         */
         $executed = [];
 
-        foreach( $register as $key => $values ) {
+        foreach( $this->types as $key => $method ) {
 
-            if( ! is_array($values) || ! is_string($key) || ! isset($this->types[$key]) || in_array($this->types[$key], $executed, true) ) {
+            if( ! isset($register[$key]) || ! is_array($register[$key]) || in_array($method, $executed, true) ) {
                 continue;
             }
 
-            $method     = $this->types[$key];
             $executed[] = $method;
-
             $this->$method();
-            
+
+        }
+
+    }
+
+    /**
+     * The labels of this library use the wp-register text domain, so translation tools can extract them.
+     * If a custom text domain is given, translations from that domain are used as a fallback.
+     */
+    private function translations(): void {
+
+        $textdomain = $this->textdomain;
+
+        if( ! $textdomain || $textdomain === 'wp-register' || isset(self::$translated_domains[$textdomain]) ) {
+            return;
+        }
+
+        self::$translated_domains[$textdomain] = true;
+
+        add_filter( 'gettext_wp-register', function( $translation, $text ) use( $textdomain ) {
+
+            if( $translation !== $text ) {
+                return $translation;
+            }
+
+            return translate( $text, $textdomain );
+
+        }, 10, 2 );
+
+    }
+
+    /**
+     * Executes a registration on a hook, or directly if the hook has already been executed,
+     * so types are also registered if this class is instantiated late.
+     *
+     * @param string    $hook       The hook
+     * @param callable  $callback   The registration
+     * @param int       $priority   The priority for the hook
+     */
+    private function on( string $hook, callable $callback, int $priority = 10 ): void {
+
+        if( did_action($hook) ) {
+            $callback();
+        } else {
+            add_action( $hook, $callback, $priority );
         }
 
     }
@@ -87,7 +142,7 @@ class Register {
      */
     private function post_types(): void {
         
-        add_action( 'init', function() {
+        $this->on( 'init', function() {
 
             // Backwards compatibility with the old setup
             $this->register['post_types'] = isset($this->register['postTypes']) ? $this->register['postTypes'] : $this->register['post_types']; 
@@ -106,15 +161,15 @@ class Register {
                         'singular_name'         => $singular,
                         'menu_name'             => $plural,
                         'all_items'             => $plural,
-                        'add_new'               => __('Add New', $this->textdomain),
-                        'add_new_item'          => sprintf( __('Add New %s', $this->textdomain), $singular ),
-                        'edit_item'             => sprintf( __('Edit %s', $this->textdomain), $singular ),
-                        'new_item'              => sprintf( __('New %s', $this->textdomain), $singular ),
-                        'view_item'             => sprintf( __('View %s', $this->textdomain), $singular ),
-                        'search_items'          => sprintf( __('Search %s', $this->textdomain), $plural ),
-                        'not_found'             => sprintf( __('No %s found', $this->textdomain), $plural ),
-                        'not_found_in_trash'    => sprintf( __('No %s found in Trash', $this->textdomain), $plural ),
-                        'parent_item_colon'     => sprintf( __('Parent %s:', $this->textdomain), $singular ),                    
+                        'add_new'               => __('Add New', 'wp-register'),
+                        'add_new_item'          => sprintf( __('Add New %s', 'wp-register'), $singular ),
+                        'edit_item'             => sprintf( __('Edit %s', 'wp-register'), $singular ),
+                        'new_item'              => sprintf( __('New %s', 'wp-register'), $singular ),
+                        'view_item'             => sprintf( __('View %s', 'wp-register'), $singular ),
+                        'search_items'          => sprintf( __('Search %s', 'wp-register'), $plural ),
+                        'not_found'             => sprintf( __('No %s found', 'wp-register'), $plural ),
+                        'not_found_in_trash'    => sprintf( __('No %s found in Trash', 'wp-register'), $plural ),
+                        'parent_item_colon'     => sprintf( __('Parent %s:', 'wp-register'), $singular ),                    
                     ],
                     'public' => true,
                 ];
@@ -158,7 +213,7 @@ class Register {
      */
     private function taxonomies(): void {
         
-        add_action( 'init', function() {
+        $this->on( 'init', function() {
             
             foreach( $this->register['taxonomies'] as $taxonomy ) {
                 
@@ -174,20 +229,20 @@ class Register {
                         'name'                          => $plural,
                         'singular_name'                 => $singular,
                         'menu_name'                     => $plural,
-                        'all_items'                     => sprintf( __('All %s', $this->textdomain), $plural ),
-                        'edit_item'                     => sprintf( __('Edit %s', $this->textdomain), $singular ),
-                        'view_item'                     => sprintf( __('View %s', $this->textdomain), $singular ),
-                        'update_item'                   => sprintf( __('Update %s', $this->textdomain), $singular ),
-                        'add_new_item'                  => sprintf( __('Add New %s', $this->textdomain), $singular ),
-                        'new_item_name'                 => sprintf( __('New %s Name', $this->textdomain), $singular ),
-                        'parent_item'                   => sprintf( __('Parent %s', $this->textdomain), $plural ),
-                        'parent_item_colon'             => sprintf( __('Parent %s:', $this->textdomain), $plural ),
-                        'search_items'                  => sprintf( __('Search %s', $this->textdomain), $plural ),
-                        'popular_items'                 => sprintf( __('Popular %s', $this->textdomain), $plural ),
-                        'separate_items_with_commas'    => sprintf( __('Separate %s with commas', $this->textdomain), $plural ),
-                        'add_or_remove_items'           => sprintf( __('Add or remove %s', $this->textdomain), $plural ),
-                        'choose_from_most_used'         => sprintf( __('Choose from most used %s', $this->textdomain), $plural ),
-                        'not_found'                     => sprintf( __('No %s found', $this->textdomain), $plural )                   
+                        'all_items'                     => sprintf( __('All %s', 'wp-register'), $plural ),
+                        'edit_item'                     => sprintf( __('Edit %s', 'wp-register'), $singular ),
+                        'view_item'                     => sprintf( __('View %s', 'wp-register'), $singular ),
+                        'update_item'                   => sprintf( __('Update %s', 'wp-register'), $singular ),
+                        'add_new_item'                  => sprintf( __('Add New %s', 'wp-register'), $singular ),
+                        'new_item_name'                 => sprintf( __('New %s Name', 'wp-register'), $singular ),
+                        'parent_item'                   => sprintf( __('Parent %s', 'wp-register'), $singular ),
+                        'parent_item_colon'             => sprintf( __('Parent %s:', 'wp-register'), $singular ),
+                        'search_items'                  => sprintf( __('Search %s', 'wp-register'), $plural ),
+                        'popular_items'                 => sprintf( __('Popular %s', 'wp-register'), $plural ),
+                        'separate_items_with_commas'    => sprintf( __('Separate %s with commas', 'wp-register'), $plural ),
+                        'add_or_remove_items'           => sprintf( __('Add or remove %s', 'wp-register'), $plural ),
+                        'choose_from_most_used'         => sprintf( __('Choose from most used %s', 'wp-register'), $plural ),
+                        'not_found'                     => sprintf( __('No %s found', 'wp-register'), $plural )                   
                     ],
                     'hierarchical' => true
                 ];
@@ -235,7 +290,7 @@ class Register {
      */
     private function sidebars(): void {
         
-        add_action( 'widgets_init', function() {
+        $this->on( 'widgets_init', function() {
             
             foreach( $this->register['sidebars'] as $sidebar ) {
 
@@ -275,7 +330,7 @@ class Register {
      */
     private function image_sizes(): void {
         
-        add_action( 'after_setup_theme', function() {
+        $this->on( 'after_setup_theme', function() {
 
             // Maintains backwards compatibility with older camelCase set-up
             $this->register['image_sizes'] = isset($this->register['imageSizes']) ? $this->register['imageSizes'] : $this->register['image_sizes'];
@@ -303,7 +358,7 @@ class Register {
      */
     private function widgets(): void {
         
-        add_action( 'widgets_init', function() {
+        $this->on( 'widgets_init', function() {
             
             foreach( $this->register['widgets'] as $widget ) {
                 
@@ -322,7 +377,7 @@ class Register {
      */
     private function menus(): void {
         
-        add_action( 'after_setup_theme', function() {
+        $this->on( 'after_setup_theme', function() {
             register_nav_menus( $this->register['menus'] );
         }, 20 );
         
@@ -354,11 +409,7 @@ class Register {
 
         };
 
-        if( did_action('init') ) {
-            $register();
-        } else {
-            add_action( 'init', $register );
-        }
+        $this->on( 'init', $register );
  
     }
     
